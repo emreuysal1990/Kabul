@@ -63,6 +63,7 @@ function mark(t, q) {
   return h;
 }
 const qmatch = (t, q) => { const T = C.lower(t); return C.lower(q).split(/\s+/).filter(Boolean).every(w => T.includes(w)); };
+function sugTags(x) { return (x.mb ? '<span class="tag mb">Matbu</span>' : "") + (x.m ? `<span class="tag">${esc(x.m)}</span>` : "") + (x.mb || x.m ? "" : ""); }
 function plusBtn(x) {
   const on = SEL.has(x.id);
   return `<button class="plus alt${on ? " on" : ""}" data-act="sel" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${on ? "Seçimi kaldır" : "Seç"}">${on ? "✓" : "+"}</button>`;
@@ -91,7 +92,8 @@ function selBar() {
   $("selN").textContent = n + " madde seçildi";
 }
 function sugs() { return [...LIB.items, ...(S.my || []).map(x => Object.assign({ mine: 1 }, x))]; }
-function isAdded(k, L) { return k.items.some(I => (L.id && I.lib === L.id) || (I.d === L.d && C.norm(I.t) === C.norm(L.t))); }
+const sameSug = (I, L) => (L.id && I.lib === L.id) || (I.d === L.d && C.norm(I.t) === C.norm(L.t) && (!L.m || (I.mahal || "Genel") === L.m));
+function isAdded(k, L) { return k.items.some(I => sameSug(I, L)); }
 function summary(I, k) {
   const sd = C.secDef(I.d, I.s), q = C.itemQty(I), parts = [];
   if (sd.b === "genel") parts.push(`<b>${q.toLocaleString("tr-TR")} ${esc(I.u || "Genel")}</b>`);
@@ -181,10 +183,10 @@ function renderDisc(d) {
     for (const sd of secs) {
       if (F && sd.k !== F) continue;
       const L = all.filter(x => x.s === sd.k), l2 = L.filter(x => !isAdded(k, x));
-      h += `<section class="sec"><div class="sech"><h3>${esc(sd.k)}<small>${l2.length} öneri · ${L.length - l2.length} eklendi</small></h3>${l2.length ? `<button class="btn sm" data-act="addall" data-d="${esc(d)}" data-s="${esc(sd.k)}">Tümünü seç</button>` : ""}</div>`;
+      h += `<section class="sec"><div class="sech"><h3>${esc(sd.k)}<small>${l2.length} öneri · ${L.length - l2.length} eklendi</small></h3>${l2.some(x => x.mb) ? `<button class="btn sm sea" data-act="addmb" data-d="${esc(d)}" data-s="${esc(sd.k)}">Matbuları seç</button>` : ""}${l2.length ? `<button class="btn sm" data-act="addall" data-d="${esc(d)}" data-s="${esc(sd.k)}">Tümünü seç</button>` : ""}</div>`;
       L.forEach(x => {
         const done = isAdded(k, x);
-        h += `<div class="sg${done ? " done" : ""}"><p>${x.mine ? '<span class="tag">Benim</span>' : ""}${esc(x.t)}</p>${done ? unaddBtn(x) : plusBtn(x)}</div>`;
+        h += `<div class="sg${done ? " done" : ""}"><p>${x.mine ? '<span class="tag">Benim</span>' : ""}${sugTags(x)}${esc(x.t)}</p>${done ? unaddBtn(x) : plusBtn(x)}</div>`;
       });
       h += `</section>`;
     }
@@ -207,7 +209,7 @@ function renderSearch(q) {
   if (!res.length) h += `<div class="empty">Öneri bulunamadı. Maddeyi kendiniz yazabilirsiniz.</div>`;
   res.slice(0, 120).forEach(L => {
     const done = isAdded(k, L);
-    h += `<div class="sg${done ? " done" : ""}"><p><span class="tag d">${esc(L.d)}</span><span class="tag">${esc(L.s)}</span><br>${mark(L.t, q)}</p>${done ? unaddBtn(L) : plusBtn(L)}</div>`;
+    h += `<div class="sg${done ? " done" : ""}"><p><span class="tag d">${esc(L.d)}</span><span class="tag">${esc(L.s)}</span><br>${sugTags(L)}${mark(L.t, q)}</p>${done ? unaddBtn(L) : plusBtn(L)}</div>`;
   });
   $("main").innerHTML = h + `</section>`;
 }
@@ -237,11 +239,11 @@ function openPick(d, s) {
     const q = ($("pq") || {}).value || "";
     const L = sugs().filter(x => x.d === d && !isAdded(k, x) && (!q || qmatch(x.t, q)));
     const here = L.filter(x => x.s === s), other = L.filter(x => x.s !== s);
-    const row = x => `<div class="sg"><p>${x.s !== s ? `<span class="tag">${esc(x.s)}</span><br>` : ""}${mark(x.t, q)}</p>${plusBtn(x)}</div>`;
+    const row = x => `<div class="sg"><p>${x.s !== s ? `<span class="tag">${esc(x.s)}</span><br>` : ""}${sugTags(x)}${mark(x.t, q)}</p>${plusBtn(x)}</div>`;
     $("shF").innerHTML = SEL.size ? `<button class="btn" data-act="pkclr">Seçimi temizle</button><button class="btn pri" data-act="pkgo">Seçilenleri ekle (${SEL.size})</button>` : `<p class="hint" style="margin:0;flex:1">+ ile maddeleri seçin, bitince hepsini birlikte eklersiniz.</p>`;
     $("pl").innerHTML = (here.length ? here.map(row).join("") : `<div class="empty">Bu bölüm için öneri kalmadı.</div>`) + (other.length ? `<h4 style="padding:0 14px">Diğer bölümlerden</h4>` + other.slice(0, 60).map(row).join("") : "");
   };
-  $("shB").innerHTML = `<button class="btn pri" style="width:100%;margin-bottom:10px" data-act="pkc">Kendi maddemi yazayım</button><input class="in" id="pq" type="search" placeholder="Önerilerde ara" style="width:100%" aria-label="Önerilerde ara"><div id="pl" class="sec" style="margin-top:10px"></div>`;
+  $("shB").innerHTML = `<button class="btn pri" style="width:100%;margin-bottom:10px" data-act="pkc">Kendi maddemi yazayım</button><button class="btn sea" style="width:100%;margin-bottom:10px" data-act="pkmb">Bu bölümün matbu maddelerini seç</button><input class="in" id="pq" type="search" placeholder="Önerilerde ara" style="width:100%" aria-label="Önerilerde ara"><div id="pl" class="sec" style="margin-top:10px"></div>`;
   draw();
   $("pq").oninput = draw;
   const click = e => {
@@ -249,6 +251,7 @@ function openPick(d, s) {
     if (b.dataset.act === "pkc") openForm({ d, s, t: $("pq").value.trim() && !sugs().some(x => qmatch(x.t, $("pq").value)) ? $("pq").value.trim() : "" });
     if (b.dataset.act === "sel") { toggleSel(b.dataset.id); draw(); }
     if (b.dataset.act === "pkclr") { SEL.clear(); draw(); }
+    if (b.dataset.act === "pkmb") { const L = sugs().filter(x => x.mb && x.d === d && x.s === s && !isAdded(k, x)); L.forEach(x => SEL.set(x.id, x)); draw(); toast(L.length ? L.length + " matbu madde seçildi" : "Bu bölümde eklenmemiş matbu madde yok"); }
     if (b.dataset.act === "pkgo") openBatch(s);
   };
   $("shB").onclick = click; $("shF").onclick = click;
@@ -263,7 +266,7 @@ function openBatch(ctxSec) {
   if (!L.length) return;
   const ds = [...new Set(L.map(x => x.d))];
   BF = { ctxSec: ctxSec || "", one: ds.length === 1 ? ds[0] : null, on: new Set(B.map(b => b.n)), expand: false, mahal: "Genel",
-    items: L.map(x => ({ sid: x.id, d: x.d, s: x.s, rec: x.s, t: x.t, lib: x.mine ? null : x.id, u: x.u || "Genel", qty: 1 })) };
+    items: L.map(x => ({ sid: x.id, d: x.d, s: x.s, rec: x.s, t: x.t, lib: x.mine ? null : x.id, u: x.u || "Genel", qty: 1, mahal: x.m || "" })) };
   // her madde kendi (önerilen) bölümüne gider; istenirse toplu ekleme penceresinde değiştirilir
   openSheet(L.length + " madde ekle");
   drawBatch();
@@ -286,13 +289,13 @@ function drawBatch() {
     }
   }
   if (its.some(I => bs(I) === "mahal")) {
-    h += `<h4>Mahal (daire içi maddeler için)</h4><div class="chips">${C.MAHALLER.map(m => `<button data-act="bm" data-v="${esc(m)}" aria-pressed="${BF.mahal === m}">${esc(m)}</button>`).join("")}</div><p class="hint" style="margin-top:6px">Daire numaralarını eklendikten sonra maddeye dokunarak yazın.</p>`;
+    h += `<h4>Mahal (daire içi maddeler için)</h4><p class="hint" style="margin:0 0 6px">Her madde önerildiği mahale eklenir; birine basarsanız hepsi o mahale alınır. Daire numaralarını eklendikten sonra maddeye dokunarak yazın.</p><div class="chips">${C.MAHALLER.map(m => `<button data-act="bm" data-v="${esc(m)}" aria-pressed="${its.filter(I => bs(I) === "mahal").every(I => (I.mahal || "Genel") === m)}">${esc(m)}</button>`).join("")}</div>`;
   }
   h += `<h4>Maddeler</h4>`;
   its.forEach((I, i) => {
     h += `<div class="card" style="padding:10px;margin:0 0 8px"><textarea class="in" data-bt="${i}" rows="3" style="width:100%" aria-label="${i + 1}. madde metni">${esc(I.t)}</textarea>
     <div class="grid" style="margin-top:6px"><label class="f">Bölüm<select data-bs="${i}">${C.secsOf(K(), I.d).map(x => `<option ${x.k === I.s ? "selected" : ""} value="${esc(x.k)}">${esc(x.k)}${x.k === I.rec ? " (önerilen)" : ""}</option>`).join("")}</select></label>
-    ${bs(I) === "genel" ? `<label class="f">Birim<select data-bu="${i}">${UNITS.map(u => `<option ${u === I.u ? "selected" : ""}>${u}</option>`).join("")}</select></label><label class="f">Miktar<input data-bq2="${i}" type="number" inputmode="decimal" min="0" step="any" value="${esc(I.qty)}"></label>` : ""}</div>
+    ${bs(I) === "mahal" ? `<label class="f">Mahal<select data-bmh="${i}">${C.MAHALLER.map(m => `<option ${m === (I.mahal || "Genel") ? "selected" : ""}>${esc(m)}</option>`).join("")}</select></label>` : ""}${bs(I) === "genel" ? `<label class="f">Birim<select data-bu="${i}">${UNITS.map(u => `<option ${u === I.u ? "selected" : ""}>${u}</option>`).join("")}</select></label><label class="f">Miktar<input data-bq2="${i}" type="number" inputmode="decimal" min="0" step="any" value="${esc(I.qty)}"></label>` : ""}</div>
     <div class="bar" style="margin:6px 0 0"><span class="hint" style="margin:0;flex:1">${esc(I.d)}</span><button class="btn sm" data-act="bdel" data-i="${i}">Listeden çıkar</button></div></div>`;
   });
   $("shB").innerHTML = h;
@@ -304,6 +307,7 @@ function drawBatch() {
     if (t.dataset.bt !== undefined) BF.items[+t.dataset.bt].t = t.value;
     if (t.dataset.bq2 !== undefined) BF.items[+t.dataset.bq2].qty = t.value;
     if (t.dataset.bu !== undefined) BF.items[+t.dataset.bu].u = t.value;
+    if (t.dataset.bmh !== undefined) BF.items[+t.dataset.bmh].mahal = t.value;
   };
   $("shB").onchange = e => {
     const t = e.target;
@@ -319,7 +323,7 @@ function batchClick(e) {
   else if (a === "bball") { const all = B.every(x => BF.on.has(x.n)); B.forEach(x => all ? BF.on.delete(x.n) : BF.on.add(x.n)); }
   else if (a === "bbtip") { const tb = B.filter(x => x.tip === b.dataset.v), all = tb.every(x => BF.on.has(x.n)); tb.forEach(x => all ? BF.on.delete(x.n) : BF.on.add(x.n)); }
   else if (a === "bbexp") BF.expand = !BF.expand;
-  else if (a === "bm") BF.mahal = b.dataset.v;
+  else if (a === "bm") { BF.mahal = b.dataset.v; BF.items.forEach(I => { if (C.secDef(I.d, I.s).b === "mahal") I.mahal = b.dataset.v; }); }
   else if (a === "bdel") { const I = BF.items.splice(+b.dataset.i, 1)[0]; SEL.delete(I.sid); if (!BF.items.length) { closeSheet(); return render(); } }
   else if (a === "bx") return closeSheet();
   else if (a === "bok") return submitBatch();
@@ -336,7 +340,7 @@ function submitBatch() {
     const b = C.secDef(I.d, I.s).b;
     const x = { d: I.d, s: I.s, t, lib: I.lib, u: I.u, by: S.person ? [S.person] : [], q: {}, secOk: I.s !== I.rec };
     if (b === "genel") x.qty = +String(I.qty).replace(",", ".") || 0;
-    else if (b === "mahal") { x.dn = {}; x.mahal = BF.mahal; }
+    else if (b === "mahal") { x.dn = {}; x.mahal = I.mahal || BF.mahal || "Genel"; }
     else if (!B.length) x.allB = true;
     else { blk.forEach(z => x.q[z.n] = b === "daire" ? z.daire : 1); x.allB = blk.length === B.length; }
     const dup = C.findDup(k, x);
@@ -471,7 +475,7 @@ function renderKabul() {
   ${O && O.err ? `<p class="warn" style="margin-top:8px">${esc(O.err)}</p>` : ""}
   ${O && O.works ? `<p class="hint" style="margin:10px 0 6px">${esc(O.file || "")} · olur ${O.tarih ? O.tarih.split("-").reverse().join(".") : "tarihi bulunamadı"} · ${O.works.length} iş · heyet ${O.heyet.length} kişi</p>` + O.works.map((w, j) => `<div style="border-top:1px solid var(--line);padding:10px 0"><p style="margin:0 0 2px"><b>${esc(C.kisaAd(w.is))}</b> · ${esc(w.tur)}${(k.info.is || "") === w.is ? ' <span class="ok">✓ bu kabulde</span>' : ""}</p><p class="hint" style="margin:0 0 8px">${esc(w.firma)}</p><div class="bar" style="margin:0"><button class="btn sm sea" data-act="olurfill" data-i="${j}">Bu kabule yaz</button><button class="btn sm" data-act="olurnew" data-i="${j}">Yeni kabul olarak aç</button></div></div>`).join("") : ""}</div>`;
   h += islCard(k);
-  h += `<div class="card"><h2>Bloklar</h2><p>Blok adlarını aralıkla yazabilirsiniz: <b>E-01..E-24</b>. Konut sayısı farklı olanları “E-05:19+1” gibi yazın (19 konut + 1 kapıcı dairesi).</p>`;
+  h += `<div class="card"><h2>Bloklar</h2><p>Blok adlarını aralıkla yazabilirsiniz: <b>E-01..E-24</b> ya da sadece <b>1-24</b> (E tipi için E-01, E-02… olarak yazılır). Konut sayısı farklı olanları “E-05:19+1” gibi yazın (19 konut + 1 kapıcı dairesi).</p>`;
   (k.tipler || []).forEach((t, ix) => {
     h += `<div class="grid" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><label class="f">Blok tipi<input data-tip="${ix}" data-f="tip" value="${esc(t.tip)}" placeholder="E"></label><label class="f">Blok adları<input data-tip="${ix}" data-f="adlar" value="${esc(t.adlar)}" placeholder="E-01..E-24"></label><label class="f">Blok başına konut<input type="number" inputmode="numeric" data-tip="${ix}" data-f="daire" value="${esc(t.daire)}"></label><label class="f">Farklı olanlar<input data-tip="${ix}" data-f="istisna" value="${esc(t.istisna || "")}" placeholder="E-05:19+1, E-08:19+1"></label></div><div class="bar" style="margin:6px 0 0"><span class="hint" style="margin:0;flex:1">${C.expandNames(t.adlar).length} blok</span><button class="btn sm" data-act="deltip" data-i="${ix}">Tipi kaldır</button></div>`;
   });
@@ -844,7 +848,7 @@ function renderYardim() {
   <li><b>Fiyat:</b> Fiyat sekmesinde genel eksik yüzdesini ve iş kolu / kalem paylarını girip “Birim fiyatları dağıt”a basın.</li>
   <li><b>Excel:</b> “Eksik listelerini hazırla”ya basın; çıkan her dosyayı kendi “İndir” düğmesiyle indirin. İnşaat (genel icmal dahil), mekanik, elektrik ve peyzaj ayrı dosyalar olarak, gönderdiğiniz şablonların biçimiyle iner. Kapağı da indirin. Müteahhide okutun; itiraz edilenleri İtiraz modunda işaretleyin, gerekenleri çıkarın ve Excel'i yeniden alın.</li></ol>
   <p class="hint">Veriler bu cihazın tarayıcısında saklanır. Telefon değiştirmeden önce Paylaş & Excel → Yedek alın.</p></div>
-  <div class="card"><h2>Öneri kütüphanesi</h2><p>${LIB.items.length} madde · kaynak: ${esc((LIB.kaynaklar || []).join(", "))}. Sizin eklediğiniz ${(S.my || []).length} madde de önerilerde “Benim” etiketiyle çıkar.</p></div>`;
+  <div class="card"><h2>Öneri kütüphanesi</h2><p>${LIB.items.length} madde (${LIB.items.filter(x => x.mb).length} matbu) · kaynak: ${esc((LIB.kaynaklar || []).join(", "))}. “Matbu” etiketli maddeler Altınova kabullerinin çoğunda yazılmış standart maddelerdir; bölüm başındaki “Matbuları seç” ile topluca seçilir. Sizin eklediğiniz ${(S.my || []).length} madde de önerilerde “Benim” etiketiyle çıkar.</p></div>`;
 }
 
 /* ---------- tıklamalar ---------- */
@@ -857,6 +861,7 @@ $("main").addEventListener("click", async e => {
   else if (a === "pick") needName(() => openPick(b.dataset.d, b.dataset.s));
   else if (a === "sel") { toggleSel(b.dataset.id); const on = SEL.has(b.dataset.id); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓" : "+"; selBar(); }
   else if (a === "custom") needName(() => openForm({ d: C.DISCS.includes(S.ui.tab) ? S.ui.tab : "İnşaat", s: C.secsOf(K(), C.DISCS.includes(S.ui.tab) ? S.ui.tab : "İnşaat")[0].k, t: b.dataset.t }));
+  else if (a === "addmb") { sugs().filter(x => x.mb && x.d === b.dataset.d && x.s === b.dataset.s && !isAdded(k, x)).forEach(x => SEL.set(x.id, x)); render(); }
   else if (a === "addall") { sugs().filter(x => x.d === b.dataset.d && x.s === b.dataset.s && !isAdded(k, x)).forEach(x => SEL.set(x.id, x)); render(); }
   else if (a === "edit") { const I = k.items.find(x => x.id === b.dataset.id); if (I) openForm({}, I); }
   else if (a === "fixsec") {
@@ -875,7 +880,7 @@ $("main").addEventListener("click", async e => {
   else if (a === "unadd") {
     const L = sugs().find(x => x.id === b.dataset.id); if (!L) return;
     const und = snapItems(), n0 = k.items.length;
-    k.items = k.items.filter(I => !((L.id && I.lib === L.id) || (I.d === L.d && C.norm(I.t) === C.norm(L.t))));
+    k.items = k.items.filter(I => !sameSug(I, L));
     save(); render(); toast((n0 - k.items.length) + " madde çıkarıldı", und);
   }
   else if (a === "rm") { const und = snapItems(); k.items = k.items.filter(x => x.id !== b.dataset.id); save(); render(); toast("Madde çıkarıldı", und); }
@@ -959,6 +964,8 @@ $("selGo").onclick = () => { const go = () => openBatch(""); if (!S.person) askN
 /* ---------- başlat ---------- */
 async function start(data) {
   try { const r = await fetch("library.json"); LIB = await r.json(); } catch (e) { LIB = { items: [], notes: {} }; }
+  const so = x => C.SECS[x.d] ? C.SECS[x.d].findIndex(z => z.k === x.s) : 99, mo = x => x.m ? C.MAHALLER.indexOf(x.m) : -1;
+  LIB.items.sort((a, b) => C.DISCS.indexOf(a.d) - C.DISCS.indexOf(b.d) || so(a) - so(b) || mo(a) - mo(b) || (b.mb ? 1 : 0) - (a.mb ? 1 : 0) || (b.n || 0) - (a.n || 0));
   LIBX = Object.fromEntries(LIB.items.map(x => [x.id, x]));
   S = data && data.S ? data.S : null;
   if (!S) { try { S = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { S = null; storeOk = false; } }

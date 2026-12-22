@@ -173,7 +173,7 @@
       } else if (extra.kind === "blok") {
         this.blocks.forEach((b, i) => { const n = +(I.q || {})[b.n] || 0; q += n; if (n) v[this.b1 + i] = n; });
         v[R.qty] = { formula: `SUM(${L(this.b1)}${rn}:${L(this.b1 + this.N - 1)}${rn})`, result: q };
-        if (R.unit) v[R.unit] = extra.unit || "Genel";
+        if (R.unit) v[R.unit] = extra.unit || this.o.unit || "Genel";
       } else if (extra.kind === "gblok") { // mekanik: diğer yapı satırı, miktar birleşik blok hücresinde
         q = +I.qty || 0; v[this.b1] = q; v[R.unit] = extra.unit;
         v[R.qty] = { formula: `SUM(${L(this.b1)}${rn}:${L(this.b1 + this.N - 1)}${rn})`, result: q };
@@ -186,10 +186,11 @@
       if (!this.first) this.first = rn; this.last = rn;
     }
     /* bölüm / mahal başlık satırı (donör satırındaki yazılar ve blok adları korunur) */
-    secRow(dr, title, nextH) {
+    secRow(dr, title, nextH, plain) {
       const v = {}, D0 = this.dn.rows[dr].c, tc = this.cf.R.text, tcol = this.ocol(dr === this.cf.mahal ? tc : tc);
       for (let oc = 1; oc <= this.maxc; oc++) {
         const dc = this.dcol(oc), x = D0[dc]; if (!x) continue;
+        if (plain) continue;
         if (this.isBlk(oc)) { if (x[0] !== null && x[0] !== "") v[oc] = this.label(oc - this.b1); }
         else if (typeof x[0] === "string" && dc !== tc) v[oc] = this.hdrVal(dr, dc, x[0]);
       }
@@ -265,7 +266,7 @@
       const kind = gr.kind || (cf.kind === "mahal" ? "mahal" : "blok");
       const dr = kind === "gblok" ? cf.gitem : cf.item;
       const hs = gr.items.map(I => S.itemH(dr, I, kind === "mahal"));
-      if (secDr && (gi > 0 || !cf.first)) S.secRow(secDr, gr.title, hs[0]);
+      if (secDr && (gi > 0 || !cf.first)) S.secRow(secDr, gr.title, hs[0], gr.kind === "liste");
       if (secDr) no = 0;
       gr.items.forEach((I, j) => { S.ensure(hs[j]); S.item(dr, ++no, I, { kind, h: hs[j], unit: gr.unit }); });
     });
@@ -332,25 +333,30 @@
     const ph = ctx.wb.addWorksheet(gName), ph2 = iName ? ctx.wb.addWorksheet(iName) : null;
     let notesUsed = false;
     const notes = () => { if (notesUsed) return null; notesUsed = true; return (K.notes || {})[d] || []; };
-    for (const t of ctx.tips) {
-      for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) {
-        const secs = C.SECS[d].filter(s => s.b === "daire" || s.b === "blok");
-        const groups = secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) }));
-        const tl = t + " BLOK";
-        if (groups.some(x => x.items.length)) {
-          const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL " + tl, bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": bl.length + " BLOK " + t } });
-          out.push({ S, label: t + " TİPİ BLOKLAR ORTAK MAHAL VE DAİRE İÇİ GENEL TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
-        }
-        const mi = its.filter(I => C.secDef(d, I.s).b === "mahal" && has(I, bl, true));
-        if (mi.length) {
-          const byM = C.MAHALLER.map(m => ({ title: up(m === "Genel" ? "GENEL" : m), items: mi.filter(I => (I.mahal || "Genel") === m) }));
-          const S = blokSheet(ctx, "ins_daire", t + " TİPİ BLOK", bl, byM, { hdr: { "6,3": t + " TİPİ", "6,4": t + " TİPİ BLOKLAR " + ctx.tur + " KABUL İNŞAAT EKSİK VE KUSURLU İŞLER", "6,18": bl.map(b => b.n).join(", ") } });
-          out.push({ S, label: t + " TİPİ BLOKLAR DAİRE İÇİ TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
-        }
+    // diğer yapılar (ticaret, cami, su deposu, eklenenler): örneklerdeki gibi son ortak sayfada ayrı bölüm başlığıyla
+    const gsecs = C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı");
+    const extra = gsecs.map(s => ({ title: up(s.k) + " GENEL EKSİKLER", items: its.filter(I => I.s === s.k), kind: "liste", name: s.k })).filter(g => g.items.length);
+    const secs = C.SECS[d].filter(s => s.b === "daire" || s.b === "blok");
+    const CH = [];
+    for (const t of ctx.tips) for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) CH.push({ t, bl, groups: secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
+    if (last < 0 && extra.length && CH.length) last = CH.length - 1;
+    CH.forEach((c, i) => {
+      const { t, bl } = c, ex = i === last ? extra : [];
+      const groups = [...c.groups, ...ex];
+      if (groups.some(x => x.items.length)) {
+        const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL " + t + " BLOK", bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": bl.length + " BLOK " + t } });
+        out.push({ S, label: t + " TİPİ BLOKLAR ORTAK MAHAL VE DAİRE İÇİ GENEL" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
       }
-    }
+      const mi = its.filter(I => C.secDef(d, I.s).b === "mahal" && has(I, bl, true));
+      if (mi.length) {
+        const byM = C.MAHALLER.map(m => ({ title: up(m === "Genel" ? "GENEL" : m), items: mi.filter(I => (I.mahal || "Genel") === m) }));
+        const S = blokSheet(ctx, "ins_daire", t + " TİPİ BLOK", bl, byM, { hdr: { "6,3": t + " TİPİ", "6,4": t + " TİPİ BLOKLAR " + ctx.tur + " KABUL İNŞAAT EKSİK VE KUSURLU İŞLER", "6,18": bl.map(b => b.n).join(", ") } });
+        out.push({ S, label: t + " TİPİ BLOKLAR DAİRE İÇİ TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
+      }
+    });
     const L1 = (s, key, name, o) => { const I = its.filter(x => x.s === s); if (!I.length) return; const S = listeSheet(ctx, key, name, [{ items: I }], Object.assign({ notes: out.length ? null : notes() }, o)); if (S) out.push({ S, label: (YAPI[s] || up(s)) + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" }); };
-    for (const s of C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı")) {
+    if (last < 0) for (const s of gsecs) { // blok yoksa ayrı sayfalar
       if (s.k === "Ticaret Merkezi") L1(s.k, "ins_tic", "TİCARET", { hdr: { "4,6": "TİCARET MERKEZİ", "5,2": "TİCARET MERKEZİ EKSİKLERİ" } });
       else if (s.k === "Cami") L1(s.k, "ins_cami", "CAMİ");
       else if (s.k === "Su Deposu") L1(s.k, "ins_su", "Su Deposu");
@@ -377,18 +383,24 @@
     const K = ctx.K, d = "Elektrik", its = K.items.filter(I => I.d === d && C.itemQty(I) > 0), out = [];
     if (!its.length) return null;
     const icWs = ctx.wb.addWorksheet(uniq(ctx, "İCMAL"));
-    for (const t of ctx.tips) for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) {
-      const groups = C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) }));
-      const S = blokSheet(ctx, "elk_ortak", "ORTAK-D.İÇİ-Z.AKIM-ASNSR " + t + "BLOK", bl, groups, {});
-      if (S) out.push({ S, label: t + " TİP BLOKLAR ORTAK MAHAL-ZAYIF AKIM-DAİRE İÇİ-ASANSÖR ELEKTRİK EKSİK VE KUSURLU İŞLERİ TOPLAMI" });
-    }
+    const gsecs = C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı");
+    const extra = gsecs.map(s => ({ title: up(s.k) + " ELEKTRİK EKSİKLERİ", items: its.filter(I => I.s === s.k), kind: "liste", name: s.k })).filter(g => g.items.length);
+    const CH = [];
+    for (const t of ctx.tips) for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) CH.push({ t, bl, groups: C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
+    if (last < 0 && extra.length && CH.length) last = CH.length - 1;
+    CH.forEach((c, i) => {
+      const ex = i === last ? extra : [];
+      const S = blokSheet(ctx, "elk_ortak", "ORTAK-D.İÇİ-Z.AKIM-ASNSR " + c.t + "BLOK", c.bl, [...c.groups, ...ex], { unit: "Gnl" });
+      if (S) out.push({ S, label: c.t + " TİP BLOKLAR ORTAK MAHAL-ZAYIF AKIM-DAİRE İÇİ-ASANSÖR" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " ELEKTRİK EKSİK VE KUSURLU İŞLERİ TOPLAMI" });
+    });
     const alt = its.filter(I => I.s === "Altyapı"), N = (K.notes || {})[d] || [];
     const L1 = (s, key, name, secT) => {
       const I = its.filter(x => x.s === s); if (!I.length) return;
       const S = listeSheet(ctx, key, name, [{ title: secT, items: I }], { hdr: { "6,1": (YAPI[s] || up(s)) + " ELEKTRİK " + ctx.tur + " KABUL EKSİK VE KUSURLU İŞLER LİSTESİ" }, notes: s === "Altyapı" ? N : null });
       if (S) out.push({ S, label: (YAPI[s] || up(s)) + " ELEKTRİK EKSİK VE KUSURLU İŞLERİ TOPLAMI" });
     };
-    for (const s of C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı")) {
+    if (last < 0) for (const s of gsecs) {
       if (s.k === "Ticaret Merkezi") L1(s.k, "elk_tic", "TİCARET MERKEZİ", "TİCARET MERKEZLERİ");
       else L1(s.k, "elk_cami", up(s.k), up(s.k));
     }

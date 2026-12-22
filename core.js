@@ -41,7 +41,7 @@
   };
   const GROUPS = {};
   for (const d of DISCS) GROUPS[d] = [...new Set(SECS[d].map(s => s.g))];
-  const MAHALLER = ["Antre-Koridor", "Salon", "Mutfak", "Mutfak Balkonu", "Banyo", "WC", "İşlik", "Yatak Odası", "Mutfak Yanı Oda", "Orta Oda", "Banyo Yanı Oda", "Balkon", "Genel"];
+  const MAHALLER = ["Antre-Koridor", "WC", "Banyo", "Mutfak", "Mutfak Balkonu", "İşlik", "Salon", "Salon Yanı Oda", "Ön Cephe Tarafı Oda", "Banyo Karşı Oda", "Çocuk Odası", "Yatak Odası", "Mutfak Yanı Oda", "Orta Oda", "Banyo Yanı Oda", "Balkon", "Genel"];
   const DEF_PCT = {
     genel: 0,
     disc: { "İnşaat": 45, "Mekanik": 27, "Elektrik": 12, "Peyzaj": 16 },
@@ -95,6 +95,15 @@
     }
     return out;
   }
+  /* blok adı E-01 biçimine: "5" → tip-05, "E5"/"E-5" → E-05 */
+  function blokAdi(x, tip) {
+    x = String(x || "").trim();
+    let m = x.match(/^(\d+)$/);
+    if (m && tip) return String(tip).trim().toLocaleUpperCase("tr") + "-" + m[1].padStart(2, "0");
+    m = x.match(/^([A-Za-zÇĞİÖŞÜçğıöşü]+[0-9]*?)\s*-?\s*(\d+)$/);
+    if (m && /[A-Za-zÇĞİÖŞÜçğıöşü]$/.test(m[1])) return m[1].toLocaleUpperCase("tr") + "-" + m[2].padStart(2, "0");
+    return x;
+  }
   /* blok tipi tanımından blok listesi: {tip, adlar, daire, istisna:"E-05:19+1, E-08:19+1"} */
   function blocksOf(K) {
     const out = [];
@@ -105,8 +114,10 @@
         const m = p.trim().match(/^(.+?)\s*[:=]\s*(\d+)\s*(?:\+\s*(\d+)\s*(?:kd|KD|K\.D\.?)?)?$/);
         if (m) exc[m[1].trim()] = { daire: +m[2], kd: +(m[3] || 0) };
       });
-      for (const n of names) {
-        const e = exc[n] || { daire: +t.daire || 0, kd: 0 };
+      const nm = x => blokAdi(x, t.tip);
+      const ex2 = {}; for (const [k, v] of Object.entries(exc)) ex2[nm(k)] = v;
+      for (const n0 of names) {
+        const n = nm(n0), e = ex2[n] || { daire: +t.daire || 0, kd: 0 };
         out.push({ n, tip: t.tip, daire: e.daire, kd: e.kd });
       }
     }
@@ -194,6 +205,7 @@
     let best = null, bs = 0;
     for (const I of K.items) {
       if (I.d !== x.d || I.s !== x.s) continue;
+      if (secDef(x.d, x.s).b === "mahal" && (I.mahal || "Genel") !== (x.mahal || "Genel")) continue;
       if (x.lib && I.lib === x.lib) return I;
       const sc = norm(I.t) === norm(x.t) ? 1 : sim(I.t, x.t);
       if (sc > bs) { bs = sc; best = I; }
@@ -299,5 +311,5 @@
     return sc;
   }
   const isMatches = (ad, rows) => rows.map((r, i) => ({ i, sc: isScore(ad, r.ad) })).sort((x, y) => y.sc - x.sc);
-  g.CORE = { DISCS, ABBR, SECS, GROUPS, MAHALLER, DEF_PCT, secDef, norm, lower, sim, expandNames, blocksOf, tipsOf, blockLabel, countDN, itemQty, itemSum, step, nice, distribute, kesif, findDup, mergeInto, mergeItems, unionDN, similarPairs, tl, refPrice, parseOlur, kisaAd, parseIsListesi, isMatches, secsOf, yapiTahmin, YAPI_STD };
+  g.CORE = { DISCS, ABBR, SECS, GROUPS, MAHALLER, DEF_PCT, secDef, norm, lower, sim, expandNames, blocksOf, tipsOf, blockLabel, countDN, itemQty, itemSum, step, nice, distribute, kesif, findDup, mergeInto, mergeItems, unionDN, similarPairs, tl, refPrice, parseOlur, kisaAd, parseIsListesi, isMatches, secsOf, yapiTahmin, YAPI_STD, blokAdi };
 })(typeof window !== "undefined" ? window : globalThis);
