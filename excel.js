@@ -348,7 +348,7 @@
         const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL " + t + " BLOK", bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": bl.length + " BLOK " + t } });
         out.push({ S, label: t + " TİPİ BLOKLAR ORTAK MAHAL VE DAİRE İÇİ GENEL" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
       }
-      const mi = its.filter(I => C.secDef(d, I.s).b === "mahal" && has(I, bl, true));
+      const mi = []; // daire içi sayfası müşavir tarafından hazırlanıp eklenir
       if (mi.length) {
         const byM = C.MAHALLER.map(m => ({ title: up(m === "Genel" ? "GENEL" : m), items: mi.filter(I => (I.mahal || "Genel") === m) }));
         const S = blokSheet(ctx, "ins_daire", t + " TİPİ BLOK", bl, byM, { hdr: { "6,3": t + " TİPİ", "6,4": t + " TİPİ BLOKLAR " + ctx.tur + " KABUL İNŞAAT EKSİK VE KUSURLU İŞLER", "6,18": bl.map(b => b.n).join(", ") } });

@@ -1,7 +1,7 @@
 /* Kabul Eksik Listesi – sayfa mantığı */
 {
 const C = window.CORE, X = window.EXP;
-const KEY = "kabul-eksik-v1";
+const KEY = "kabul-eksik-v1", APPV = "20261222b";
 const TABS = ["Kabul", "İnşaat", "Mekanik", "Elektrik", "Peyzaj", "Fiyat", "Paylaş & Excel", "Yardım"];
 const UNITS = ["Genel", "Adet", "m", "m²", "m³", "Takım", "Blok", "Daire"];
 const ROW3 = ["u1", "u2", "u3", "u4", "du", "h1", "h2", "h3", "h4", "h5", "h6", "m1", "m2", "m3", "m4", "m5"];
@@ -168,8 +168,10 @@ function renderDisc(d) {
     for (const sd of C.secsOf(k, d)) {
       const L = items.filter(I => I.s === sd.k), st = L.reduce((a, I) => a + C.itemSum(I), 0);
       const nS = left.filter(x => x.s === sd.k).length;
-      h += `<section class="sec"><div class="sech"><h3>${esc(sd.k)}<small>${L.length} madde${st ? " · " + tl(st) : ""}${sd.b === "genel" && sd.k === "Altyapı" ? " · elle yazılır" : nS ? " · " + nS + " öneri" : ""}</small></h3>${dm ? (L.length ? `<button class="btn sm" data-act="dsecall" data-d="${esc(d)}" data-s="${esc(sd.k)}">${L.every(I => DSEL.has(I.id)) ? "Seçimi kaldır" : "Bölümü seç"}</button>` : "") : `<button class="plus" data-act="pick" data-d="${esc(d)}" data-s="${esc(sd.k)}" aria-label="${esc(sd.k)} bölümüne madde ekle">+</button>`}</div>`;
-      if (!L.length) h += `<div class="empty">Henüz madde yok.</div>`;
+      const ok = "l|" + d + "|" + sd.k, op = !!(S.ui.open || {})[ok];
+      h += `<section class="sec"><div class="sech"><button type="button" class="tg" data-act="tgl" data-k="${esc(ok)}" aria-expanded="${op}" aria-label="${esc(sd.k)} bölümünü ${op ? "kapat" : "aç"}">${op ? "▾" : "▸"}</button><h3 data-act="tgl" data-k="${esc(ok)}" style="cursor:pointer">${esc(sd.k)}<small>${L.length} madde${st ? " · " + tl(st) : ""}${sd.b === "genel" && sd.k === "Altyapı" ? " · elle yazılır" : nS ? " · " + nS + " öneri" : ""}</small></h3>${dm ? (L.length ? `<button class="btn sm" data-act="dsecall" data-d="${esc(d)}" data-s="${esc(sd.k)}">${L.every(I => DSEL.has(I.id)) ? "Seçimi kaldır" : "Bölümü seç"}</button>` : "") : `<button class="plus" data-act="pick" data-d="${esc(d)}" data-s="${esc(sd.k)}" aria-label="${esc(sd.k)} bölümüne madde ekle">+</button>`}</div>`;
+      if (!op) { h += `</section>`; continue; }
+      if (!L.length) h += `<div class="empty">Henüz madde yok. Eklemek için + düğmesine basın.</div>`;
       L.forEach((I, i) => {
         h += `<div class="it${I.itiraz ? " itz" : ""}"><span class="no">${i + 1}</span><div class="tx" data-act="edit" data-id="${esc(I.id)}"><p>${esc(I.t)}</p><div class="meta">${summary(I, k)}</div></div>${S.ui.itz ? `<button class="flag" data-act="itz" data-id="${esc(I.id)}" aria-pressed="${!!I.itiraz}">İtiraz</button>` : ""}${dm ? `<button class="min${DSEL.has(I.id) ? " on" : ""}" data-act="dsel" data-id="${esc(I.id)}" aria-pressed="${DSEL.has(I.id)}" aria-label="Silmek için seç" style="color:inherit">${DSEL.has(I.id) ? "✓" : ""}</button>` : `<button class="min" data-act="rm" data-id="${esc(I.id)}" aria-label="Maddeyi çıkar">−</button>`}</div>`;
       });
@@ -183,7 +185,9 @@ function renderDisc(d) {
     for (const sd of secs) {
       if (F && sd.k !== F) continue;
       const L = all.filter(x => x.s === sd.k), l2 = L.filter(x => !isAdded(k, x));
-      h += `<section class="sec"><div class="sech"><h3>${esc(sd.k)}<small>${l2.length} öneri · ${L.length - l2.length} eklendi</small></h3>${l2.some(x => x.mb) ? `<button class="btn sm sea" data-act="addmb" data-d="${esc(d)}" data-s="${esc(sd.k)}">Matbuları seç</button>` : ""}${l2.length ? `<button class="btn sm" data-act="addall" data-d="${esc(d)}" data-s="${esc(sd.k)}">Tümünü seç</button>` : ""}</div>`;
+      const ok = "o|" + d + "|" + sd.k, op = F === sd.k || !!(S.ui.open || {})[ok];
+      h += `<section class="sec"><div class="sech"><button type="button" class="tg" data-act="tgl" data-k="${esc(ok)}" aria-expanded="${op}" aria-label="${esc(sd.k)} bölümünü ${op ? "kapat" : "aç"}">${op ? "▾" : "▸"}</button><h3 data-act="tgl" data-k="${esc(ok)}" style="cursor:pointer">${esc(sd.k)}<small>${l2.length} öneri · ${L.length - l2.length} eklendi</small></h3>${l2.some(x => x.mb) ? `<button class="btn sm sea" data-act="addmb" data-d="${esc(d)}" data-s="${esc(sd.k)}">Matbuları seç</button>` : ""}${l2.length ? `<button class="btn sm" data-act="addall" data-d="${esc(d)}" data-s="${esc(sd.k)}">Tümünü seç</button>` : ""}</div>`;
+      if (!op) { h += `</section>`; continue; }
       L.forEach(x => {
         const done = isAdded(k, x);
         h += `<div class="sg${done ? " done" : ""}"><p>${x.mine ? '<span class="tag">Benim</span>' : ""}${sugTags(x)}${esc(x.t)}</p>${done ? unaddBtn(x) : plusBtn(x)}</div>`;
@@ -197,7 +201,7 @@ function renderDisc(d) {
 /* ---------- arama ---------- */
 function renderSearch(q) {
   const k = K();
-  const res = sugs().filter(L => qmatch(L.t, q));
+  const res = sugs().filter(L => qmatch(L.t, q) && C.secsOf(k, L.d).some(z => z.k === L.s));
   const mine = k.items.filter(I => qmatch(I.t, q));
   let h = `<p class="hint">“${esc(q)}” için ${res.length} öneri, listede ${mine.length} madde</p>`;
   if (mine.length) {
@@ -237,11 +241,12 @@ function openPick(d, s) {
   openSheet(s + " – madde ekle");
   const draw = () => {
     const q = ($("pq") || {}).value || "";
-    const L = sugs().filter(x => x.d === d && !isAdded(k, x) && (!q || qmatch(x.t, q)));
-    const here = L.filter(x => x.s === s), other = L.filter(x => x.s !== s);
+    const secs = C.secsOf(k, d).map(z => z.k);
+    const L = sugs().filter(x => x.d === d && secs.includes(x.s) && !isAdded(k, x) && (!q || qmatch(x.t, q)));
+    const here = L.filter(x => x.s === s), other = q ? L.filter(x => x.s !== s) : [];
     const row = x => `<div class="sg"><p>${x.s !== s ? `<span class="tag">${esc(x.s)}</span><br>` : ""}${sugTags(x)}${mark(x.t, q)}</p>${plusBtn(x)}</div>`;
     $("shF").innerHTML = SEL.size ? `<button class="btn" data-act="pkclr">Seçimi temizle</button><button class="btn pri" data-act="pkgo">Seçilenleri ekle (${SEL.size})</button>` : `<p class="hint" style="margin:0;flex:1">+ ile maddeleri seçin, bitince hepsini birlikte eklersiniz.</p>`;
-    $("pl").innerHTML = (here.length ? here.map(row).join("") : `<div class="empty">Bu bölüm için öneri kalmadı.</div>`) + (other.length ? `<h4 style="padding:0 14px">Diğer bölümlerden</h4>` + other.slice(0, 60).map(row).join("") : "");
+    $("pl").innerHTML = (here.length ? here.map(row).join("") : `<div class="empty">Bu bölüm için öneri kalmadı.</div>`) + (other.length ? `<h4 style="padding:0 14px">Diğer bölümlerde “${esc(q)}” geçenler</h4>` + other.slice(0, 60).map(row).join("") : (q ? "" : `<p class="hint" style="padding:8px 14px 0">Başka bölümlerdeki maddeler için yukarıdaki kutuya yazın.</p>`));
   };
   $("shB").innerHTML = `<button class="btn pri" style="width:100%;margin-bottom:10px" data-act="pkc">Kendi maddemi yazayım</button><button class="btn sea" style="width:100%;margin-bottom:10px" data-act="pkmb">Bu bölümün matbu maddelerini seç</button><input class="in" id="pq" type="search" placeholder="Önerilerde ara" style="width:100%" aria-label="Önerilerde ara"><div id="pl" class="sec" style="margin-top:10px"></div>`;
   draw();
@@ -346,6 +351,7 @@ function submitBatch() {
     const dup = C.findDup(k, x);
     if (dup) { C.mergeInto(dup, x); bir++; continue; }
     x.id = uid("i"); x.ts = Date.now(); k.items.push(x); yeni++;
+    (S.ui.open = S.ui.open || {})["l|" + x.d + "|" + x.s] = true;
   }
   SEL.clear(); save(); closeSheet(); render();
   toast(yeni + " madde eklendi" + (bir ? ", " + bir + " zaten vardı (birleştirildi)" : ""), und);
@@ -439,6 +445,7 @@ function submitForm() {
   const dup = C.findDup(k, x);
   if (dup) { C.mergeInto(dup, x); save(); closeSheet(); render(); return toast("Bu madde zaten vardı; bloklar birleştirildi", und); }
   x.id = uid("i"); x.ts = Date.now(); k.items.push(x);
+  (S.ui.open = S.ui.open || {})["l|" + x.d + "|" + x.s] = true;
   if (F.custom && F.keep && !(S.my || []).some(m => m.d === x.d && C.norm(m.t) === C.norm(x.t))) { S.my = S.my || []; S.my.push({ id: uid("u"), d: x.d, s: x.s, t: x.t, u: x.u, p: 0 }); }
   save(); closeSheet(); render();
   toast(x.s + " bölümüne eklendi", und);
@@ -477,7 +484,7 @@ function renderKabul() {
   h += islCard(k);
   h += `<div class="card"><h2>Bloklar</h2><p>Blok adlarını aralıkla yazabilirsiniz: <b>E-01..E-24</b> ya da sadece <b>1-24</b> (E tipi için E-01, E-02… olarak yazılır). Konut sayısı farklı olanları “E-05:19+1” gibi yazın (19 konut + 1 kapıcı dairesi).</p>`;
   (k.tipler || []).forEach((t, ix) => {
-    h += `<div class="grid" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><label class="f">Blok tipi<input data-tip="${ix}" data-f="tip" value="${esc(t.tip)}" placeholder="E"></label><label class="f">Blok adları<input data-tip="${ix}" data-f="adlar" value="${esc(t.adlar)}" placeholder="E-01..E-24"></label><label class="f">Blok başına konut<input type="number" inputmode="numeric" data-tip="${ix}" data-f="daire" value="${esc(t.daire)}"></label><label class="f">Farklı olanlar<input data-tip="${ix}" data-f="istisna" value="${esc(t.istisna || "")}" placeholder="E-05:19+1, E-08:19+1"></label></div><div class="bar" style="margin:6px 0 0"><span class="hint" style="margin:0;flex:1">${C.expandNames(t.adlar).length} blok</span><button class="btn sm" data-act="deltip" data-i="${ix}">Tipi kaldır</button></div>`;
+    h += `<div class="grid" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><label class="f">Blok tipi (boşsa adından alınır)<input data-tip="${ix}" data-f="tip" value="${esc(t.tip)}" placeholder="E"></label><label class="f">Blok adları<input data-tip="${ix}" data-f="adlar" value="${esc(t.adlar)}" placeholder="E-01..E-24"></label><label class="f">Blok başına konut<input type="number" inputmode="numeric" data-tip="${ix}" data-f="daire" value="${esc(t.daire)}"></label><label class="f">Daire sayısı farklı olanlar<input data-tip="${ix}" data-f="istisna" value="${esc(t.istisna || "")}" placeholder="E-09:18, E-05:19+1"></label></div><div class="bar" style="margin:6px 0 0"><span class="hint" style="margin:0;flex:1">${C.expandNames(t.adlar).length} blok</span><button class="btn sm" data-act="deltip" data-i="${ix}">Tipi kaldır</button></div>`;
   });
   h += `<div class="bar" style="margin-top:12px"><button class="btn sea" data-act="addtip">Blok tipi ekle</button><span class="hint" style="margin:0" id="bsum">${B.length} blok · ${konut} konut${kd ? " + " + kd + " KD" : ""}</span></div></div>`;
   h += yapiCard(k);
@@ -780,7 +787,7 @@ async function libs() {
   if (!window.JSZip) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
 }
 async function buildBook() {
-  if (!DON) DON = await (await fetch("donors.json")).json();
+  if (!DON) DON = await (await fetch("donors.json?v=" + APPV)).json();
   const k = K(); applyAll(k);
   const kk = Object.assign(clone(k), { paraf: parafList(k) });
   const r = X.build(window.ExcelJS, kk, { paper: S.ui.paper, x3: S.ui.x3 }, DON);
@@ -810,7 +817,7 @@ async function doKapak(btn) {
   btn.disabled = true; const old = btn.textContent; btn.textContent = "Hazırlanıyor…";
   try {
     await libs(); const k = K();
-    if (!TPL) TPL = await (await fetch("kapak.json")).json();
+    if (!TPL) TPL = await (await fetch("kapak.json?v=" + APPV)).json();
     const st = k.items.length ? (await buildBook()).stats : { pages: { "İnşaat": 0, "Mekanik": 0, "Elektrik": 0, "Peyzaj": 0 }, total: 0 };
     const info = k.info || {}, vals = {};
     const disc = { e1: "İnşaat", e2: "Mekanik", e3: "Elektrik", e4: "Peyzaj" };
@@ -861,6 +868,7 @@ $("main").addEventListener("click", async e => {
   else if (a === "pick") needName(() => openPick(b.dataset.d, b.dataset.s));
   else if (a === "sel") { toggleSel(b.dataset.id); const on = SEL.has(b.dataset.id); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "✓" : "+"; selBar(); }
   else if (a === "custom") needName(() => openForm({ d: C.DISCS.includes(S.ui.tab) ? S.ui.tab : "İnşaat", s: C.secsOf(K(), C.DISCS.includes(S.ui.tab) ? S.ui.tab : "İnşaat")[0].k, t: b.dataset.t }));
+  else if (a === "tgl") { S.ui.open = S.ui.open || {}; S.ui.open[b.dataset.k] = !S.ui.open[b.dataset.k]; save(); render(); }
   else if (a === "addmb") { sugs().filter(x => x.mb && x.d === b.dataset.d && x.s === b.dataset.s && !isAdded(k, x)).forEach(x => SEL.set(x.id, x)); render(); }
   else if (a === "addall") { sugs().filter(x => x.d === b.dataset.d && x.s === b.dataset.s && !isAdded(k, x)).forEach(x => SEL.set(x.id, x)); render(); }
   else if (a === "edit") { const I = k.items.find(x => x.id === b.dataset.id); if (I) openForm({}, I); }
@@ -963,7 +971,7 @@ $("selGo").onclick = () => { const go = () => openBatch(""); if (!S.person) askN
 
 /* ---------- başlat ---------- */
 async function start(data) {
-  try { const r = await fetch("library.json"); LIB = await r.json(); } catch (e) { LIB = { items: [], notes: {} }; }
+  try { const r = await fetch("library.json?v=" + APPV); LIB = await r.json(); } catch (e) { LIB = { items: [], notes: {} }; }
   const so = x => C.SECS[x.d] ? C.SECS[x.d].findIndex(z => z.k === x.s) : 99, mo = x => x.m ? C.MAHALLER.indexOf(x.m) : -1;
   LIB.items.sort((a, b) => C.DISCS.indexOf(a.d) - C.DISCS.indexOf(b.d) || so(a) - so(b) || mo(a) - mo(b) || (b.mb ? 1 : 0) - (a.mb ? 1 : 0) || (b.n || 0) - (a.n || 0));
   LIBX = Object.fromEntries(LIB.items.map(x => [x.id, x]));

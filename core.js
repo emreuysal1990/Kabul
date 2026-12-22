@@ -59,7 +59,8 @@
   function secsOf(K, d) {
     const Y = K && Array.isArray(K.yapilar) ? K.yapilar : null;
     const used = new Set(((K && K.items) || []).filter(I => I.d === d).map(I => I.s));
-    const base = (SECS[d] || []).filter(x => !YAPI_ALL.has(x.k) || (Y ? Y.includes(x.k) : x.k !== "Diğer Yapılar") || used.has(x.k));
+    // daire içi (mahal) sayfasını müşavir hazırlıyor: bölüm yalnızca eski maddeler varsa görünür
+    const base = (SECS[d] || []).filter(x => (x.b !== "mahal" || used.has(x.k)) && (!YAPI_ALL.has(x.k) || (Y ? Y.includes(x.k) : x.k !== "Diğer Yapılar") || used.has(x.k)));
     if (d === "Peyzaj") return base;
     const names = [...(Y || []), ...used].filter((n, i, a) => a.indexOf(n) === i && !(SECS[d] || []).some(x => x.k === n));
     const custom = names.map(n => ({ k: n, g: "Diğer Yapılar", b: "genel", custom: true }));
@@ -107,8 +108,12 @@
   /* blok tipi tanımından blok listesi: {tip, adlar, daire, istisna:"E-05:19+1, E-08:19+1"} */
   function blocksOf(K) {
     const out = [];
-    for (const t of (K.tipler || [])) {
-      const names = expandNames(t.adlar);
+    for (const t0 of (K.tipler || [])) {
+      const names = expandNames(t0.adlar);
+      // tip yazılmamışsa blok adından al (E-09 → E); aynı tipteki satırlar tek tip sayılır
+      let tip = String(t0.tip || "").trim().toLocaleUpperCase("tr").replace(/\s*(TİPİ?|BLOKLAR|BLOK)\s*$/u, "").trim();
+      if (!tip) { const m = String(names[0] || "").match(/^([A-Za-zÇĞİÖŞÜçğıöşü]+)/); tip = m ? m[1].toLocaleUpperCase("tr") : "Blok"; }
+      const t = Object.assign({}, t0, { tip });
       const exc = {};
       String(t.istisna || "").split(/[,;\n]+/).forEach(p => {
         const m = p.trim().match(/^(.+?)\s*[:=]\s*(\d+)\s*(?:\+\s*(\d+)\s*(?:kd|KD|K\.D\.?)?)?$/);
