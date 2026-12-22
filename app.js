@@ -598,7 +598,7 @@ function acCard(k, B) {
     <button class="btn pri" data-act="acik" ${ok1 && ok2 ? "" : "disabled"}>İşi oluştur ve veri girişine aç</button></div>`;
   return `<div class="card" style="border-color:var(--ok)"><h2>Veri girişi açık</h2><p>Bu kodu WhatsApp ile ekibe gönderin. Telefonda bu sayfayı açıp “Gelen kodla işe katıl”a yapıştıran herkes bu işin bloklarına göre eksik yazar. Bilgileri sonradan değiştirirseniz kodu yeniden gönderin.</p>
   <textarea class="in" id="code_kabul" readonly rows="3" style="width:100%;font-size:12px" aria-label="İş kodu">${esc(CODES.kabul || "Hazırlanıyor…")}</textarea>
-  <div class="bar" style="margin-top:8px"><button class="btn sea" data-act="copy" data-v="kabul">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="kabul">Dosya olarak gönder</button>` : ""}<button class="btn" data-act="tab" data-v="İnşaat">Eksik girmeye başla</button></div></div>`;
+  <div class="bar" style="margin-top:8px"><button class="btn pri" data-act="share" data-v="kabul">WhatsApp ile gönder</button><button class="btn sea" data-act="copy" data-v="kabul">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="kabul">Dosya olarak gönder</button>` : ""}<button class="btn" data-act="tab" data-v="İnşaat">Eksik girmeye başla</button></div></div>`;
 }
 function renderKatilan(k, B, konut, kd) {
   const i = k.info, row = (a, b) => b ? `<div class="kv"><span>${esc(a)}</span><b style="text-align:right">${esc(b)}</b></div>` : "";
@@ -681,15 +681,20 @@ async function pack(obj) {
   try { if (window.CompressionStream) { const buf = await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer(); return "EKSIKZ:" + b64e(new Uint8Array(buf)); } } catch (e) { }
   return "EKSIK1:" + b64e(new TextEncoder().encode(s));
 }
+/* yapıştırılan metinden kodları ayıkla: büyük/küçük harf, boşluk, satır sonu ve görünmez karakterlere dayanıklı */
+function findCodes(txt) {
+  txt = String(txt || "").replace(/[\u200B-\u200F\u2060\uFEFF\u00AD]/g, "");
+  return txt.split(/(?=EKSIK[Z1]\s*:)/i).map(p => p.match(/^EKSIK([Z1])\s*:\s*([A-Za-z0-9+/=]+)/i)).filter(Boolean).map(m => ({ z: m[1].toUpperCase() === "Z", b: m[2] }));
+}
 async function unpack(txt) {
-  txt = String(txt || "").trim();
-  const m = txt.match(/EKSIK([Z1]):([A-Za-z0-9+/=\s]+)/);
-  if (m) {
-    const bin = b64d(m[2].replace(/\s+/g, ""));
-    if (m[1] === "Z") { const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(buf)); }
+  const c = typeof txt === "object" ? txt : findCodes(txt)[0];
+  if (!c) { try { return JSON.parse(String(txt || "").trim()); } catch (e) { throw new Error("Kod bulunamadı (EKSIKZ: ile başlamalı)"); } }
+  if (c.b.length > 8 && !/[A-Z]/.test(c.b)) throw new Error("Kodun harfleri küçük harfe çevrilmiş, bu yüzden bozulmuş. Gönderen “Kodu kopyala” ile yeniden kopyalayıp mesaja hiç dokunmadan göndersin ya da “Dosya olarak gönder”i kullansın");
+  try {
+    const bin = b64d(c.b.replace(/=+$/, "") + "===".slice((c.b.replace(/=+$/, "").length + 3) % 4));
+    if (c.z) { const buf = await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(); return JSON.parse(new TextDecoder().decode(buf)); }
     return JSON.parse(new TextDecoder().decode(bin));
-  }
-  return JSON.parse(txt);
+  } catch (e) { throw new Error("Kod eksik ya da bozuk kopyalanmış. Gönderen “Kodu kopyala” ile yeniden göndersin; kodun tamamı tek mesajda olmalı"); }
 }
 const kabulPayload = k => ({ t: "kabul", v: 1, k: clone(k), my: S.my || [] });
 const sendPayload = k => ({ t: "gonder", v: 1, kid: k.id, kname: k.name, person: S.person, items: clone(k.items), my: S.my || [] });
@@ -744,10 +749,10 @@ function renderPaylas() {
   const k = K(), pairs = C.DISCS.flatMap(d => C.similarPairs(k, d)).filter(([a, b]) => !(k.ign || []).includes(a.id + "|" + b.id));
   let h = !k.sahip ? "" : `<div class="card"><h2>1 · Kabulü ekibe dağıt</h2><p>Ofisteki kişi blokları ve kabul bilgilerini girdikten sonra bu kodu WhatsApp ile ekibe gönderir. Telefonda kodu yapıştırıp “İçe aktar”a basan herkes aynı bloklarla çalışır.</p>
   <textarea class="in" id="code_kabul" readonly rows="3" style="width:100%;font-size:12px" aria-label="Kabul kodu">${esc(CODES.kabul || "Hazırlanıyor…")}</textarea>
-  <div class="bar" style="margin-top:8px"><button class="btn sea" data-act="copy" data-v="kabul">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="kabul">Dosya olarak gönder</button>` : ""}</div></div>`;
+  <div class="bar" style="margin-top:8px"><button class="btn pri" data-act="share" data-v="kabul">WhatsApp ile gönder</button><button class="btn sea" data-act="copy" data-v="kabul">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="kabul">Dosya olarak gönder</button>` : ""}</div></div>`;
   h += `<div class="card"><h2>2 · Sahada girdiklerimi gönder</h2><p>Eksikleri girdikten sonra kodu kopyalayıp ofisteki kişiye gönderin. Giren: <b>${esc(S.person || "adınızı yazın")}</b> · ${k.items.length} madde.</p>
   <textarea class="in" id="code_gonder" readonly rows="3" style="width:100%;font-size:12px" aria-label="Gönderme kodu">${esc(CODES.gonder || "Hazırlanıyor…")}</textarea>
-  <div class="bar" style="margin-top:8px"><button class="btn pri" data-act="copy" data-v="gonder">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="gonder">Dosya olarak gönder</button>` : ""}</div></div>`;
+  <div class="bar" style="margin-top:8px"><button class="btn pri" data-act="share" data-v="gonder">WhatsApp ile gönder</button><button class="btn sea" data-act="copy" data-v="gonder">Kodu kopyala</button>${DL ? `<button class="btn" data-act="dlj" data-v="gonder">Dosya olarak gönder</button>` : ""}</div></div>`;
   h += `<div class="card"><h2>3 · İçe aktar ve birleştir</h2><p>Gelen kodları alt alta yapıştırın ya da dosyaları seçin. Aynı maddeler tek yazılır, bloklar birleşir.</p>
   <textarea class="in" id="paste" rows="4" style="width:100%" placeholder="EKSIKZ:… kodlarını buraya yapıştırın"></textarea>
   <div class="bar" style="margin-top:8px"><button class="btn pri" data-act="imp">İçe aktar</button><label class="btn" style="display:inline-flex;align-items:center">Dosya seç<input id="fileIn" type="file" accept=".json,.txt,application/json,text/plain" multiple style="display:none"></label></div>
@@ -906,9 +911,9 @@ $("main").addEventListener("click", async e => {
   else if (a === "tab") { S.ui.tab = b.dataset.v; save(); render(); window.scrollTo(0, 0); }
   else if (a === "joinopen") { S.ui.joinOpen = !S.ui.joinOpen; render(); }
   else if (a === "join") {
-    const txt = ($("joinTa") || {}).value || "", m = txt.match(/EKSIK[Z1]:[A-Za-z0-9+/=]+/);
+    const txt = ($("joinTa") || {}).value || "", m = findCodes(txt);
     try {
-      if (!m) throw new Error("Kod bulunamadı");
+      if (!m.length) throw new Error("Kod bulunamadı (EKSIKZ: ile başlamalı)");
       const p = await unpack(m[0]); if (p.t !== "kabul") throw new Error("Bu bir iş kodu değil (ofisten gelen iş kodunu yapıştırın)");
       const msg = importPayload(p); S.ui.joinMsg = ""; S.ui.joinOpen = false; S.ui.tab = "Kabul"; save(); render(); toast(msg);
       if (!S.person) askName();
@@ -920,13 +925,19 @@ $("main").addEventListener("click", async e => {
   else if (a === "addtip") { k.tipler.push({ tip: "", adlar: "", daire: 20, istisna: "" }); save(); render(); }
   else if (a === "deltip") { k.tipler.splice(+b.dataset.i, 1); save(); render(); }
   else if (a === "dist") { const r = C.distribute(k, LIBX); save(); renderFiyat(); toast(r.T ? "Fiyatlar dağıtıldı · hedef " + tl(r.T) : "Yüzde girilmediği için önceki kabullerin fiyatları yazıldı"); }
+  else if (a === "share") {
+    const v = CODES[b.dataset.v]; if (!v) return toast("Kod hazırlanıyor, tekrar deneyin");
+    const msg = (b.dataset.v === "kabul" ? "Kabul eksik listesi – iş kodu (sayfada “Bir işe katıl”a yapıştırın):\n" : "Eksik listesi – " + (S.person || "") + " girişleri (“İçe aktar”a yapıştırın):\n") + v;
+    if (navigator.share) { try { await navigator.share({ text: msg }); return; } catch (er) { if (er && er.name === "AbortError") return; } }
+    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  }
   else if (a === "copy") {
     const v = CODES[b.dataset.v]; if (!v) return toast("Kod hazırlanıyor, tekrar deneyin");
     try { await navigator.clipboard.writeText(v); toast("Kopyalandı; WhatsApp'a yapıştırın"); } catch (er) { const ta = $("code_" + b.dataset.v); ta.focus(); ta.select(); toast("Kod seçildi; Kopyala deyin"); }
   }
   else if (a === "dlj") { const v = CODES[b.dataset.v]; if (v) save2(fname(k.name) + (b.dataset.v === "kabul" ? " - kabul" : " - " + (S.person || "giris")) + ".json", v); }
   else if (a === "imp") {
-    const txt = $("paste").value; const parts = txt.match(/EKSIK[Z1]:[A-Za-z0-9+/=]+/g) || (txt.trim() ? [txt] : []);
+    const txt = $("paste").value; const parts = findCodes(txt).length ? findCodes(txt) : (txt.trim() ? [txt] : []);
     const out = []; for (const p of parts) { try { out.push(importPayload(await unpack(p))); } catch (er) { out.push("Bir kod okunamadı: " + er.message); } }
     S.ui.imp = out.length ? out : ["Yapıştırılmış kod yok"]; save(); render();
   }
