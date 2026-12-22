@@ -1,5 +1,5 @@
 /* Kabul Eksik Listesi – Excel çıktısı.
-   Biçim, kullanıcının gönderdiği Afşin Hilka 847 şablonlarından (donors.json) birebir alınır:
+   Biçim, Altınova 1. etap (Erkut) kabul eksik listelerinden (donors.json) birebir alınır:
    yazı tipi, punto, dolgu, çift çizgi kenarlık, sütun yapısı, logolar, İMZA/PARAF sütunu.
    Her iş kolu ayrı dosya; sayfa altında paraf için boş yer kalacak şekilde sayfa sonları elle. */
 (function (g) {
@@ -98,6 +98,7 @@
     hdrVal(dr, dc, v) {
       const ov = this.o.hdr || {}, k = dr + "," + dc;
       if (k in ov) return ov[k];
+      if (this.cf.isc && dr === this.cf.isc[0] && dc === this.cf.isc[1]) return up(this.ctx.info.is) || "";
       if (typeof v !== "string") return v;
       const ctx = this.ctx;
       if (/^\s*KAHRAMANMARAŞ İLİ AFŞİN/.test(v)) return up(ctx.info.is) || "";
@@ -150,10 +151,17 @@
           const cw = colPx(this.widths[oc - 1] || 8.43) * 9525, rh = (this.ws.getRow(orow).height || 15) * 12700;
           return { nativeCol: oc - 1, nativeColOff: Math.min(co, Math.floor(cw)), nativeRow: orow - 1, nativeRowOff: Math.min(ro, Math.floor(rh)) };
         };
-        this.ws.addImage(ctx.imgId[im.i], { tl: anc(im.tl), br: anc(im.br), editAs: "oneCell" });
+        if (im.sz) this.ws.addImage(ctx.imgId[im.i], { tl: anc(im.tl), ext: { width: im.sz[0], height: im.sz[1] }, editAs: "oneCell" });
+        else this.ws.addImage(ctx.imgId[im.i], { tl: anc(im.tl), br: anc(im.br), editAs: "oneCell" });
       }
     }
-    label(i) { const b = this.blocks[i]; if (!b) return null; return this.o.shortLab ? b.n : C.blockLabel(b); }
+    label(i) {
+      const b = this.blocks[i]; if (!b) return null; if (this.o.shortLab) return b.n;
+      const k = b.daire + (b.kd ? "+" + (b.kd > 1 ? b.kd : "") + "KD" : "");
+      if (this.cf.labFmt === "nl") return b.n + "\n" + k;
+      if (this.cf.labFmt === "sl") return b.n + "/" + k;
+      return C.blockLabel(b);
+    }
     ensure(h) { if (this.used + h + this.parafH > this.cap) { this.footer(); this.pages++; this.used = this.ptH; } }
     footer() { this.ws.getRow(this.r).addPageBreak(); }
     /* madde satırı yüksekliği */
@@ -191,7 +199,7 @@
       for (let oc = 1; oc <= this.maxc; oc++) {
         const dc = this.dcol(oc), x = D0[dc]; if (!x) continue;
         if (plain) continue;
-        if (this.isBlk(oc)) { if (x[0] !== null && x[0] !== "") v[oc] = this.label(oc - this.b1); }
+        if (this.isBlk(oc)) { if (this.cf.secLab ? this.blocks[oc - this.b1] : (x[0] !== null && x[0] !== "")) v[oc] = this.label(oc - this.b1); }
         else if (typeof x[0] === "string" && dc !== tc) v[oc] = this.hdrVal(dr, dc, x[0]);
       }
       v[tcol] = title;
@@ -310,7 +318,7 @@
 
   const SEC_T = {
     "İnşaat": { "Daire İçi Genel": "DAİRE İÇİ GENEL EKSİKLER", "Dış Cephe": "DIŞ CEPHE EKSİKLER", "Bina Girişi, Merdiven ve Sahanlıklar": "BİNA GİRİŞİ, MARKİZ, MERDİVENLER VE SAHANLIKLAR", "Bodrum, Depolar ve Sığınak": "BODRUM, DEPOLAR VE SIĞINAK", "Çatı": "ÇATI KATI" },
-    "Elektrik": { "Ortak Mahal": "ORTAK MAHAL # KABUL ELEKTRİK EKSİKLERİ", "Zayıf Akım": "ZAYIF AKIM", "Daire İçi Genel": "DAİRE İÇİ", "Asansör": "ASANSÖR" }
+    "Elektrik": { "Ortak Mahal": "ORTAK MAHAL ELEKTRİK EKSİKLERİ", "Zayıf Akım": "ZAYIF AKIM", "Daire İçi Genel": "DAİRE İÇİ", "Asansör": "ASANSÖR" }
   };
   const YAPI = { "Ticaret Merkezi": "TİCARET MERKEZİ", "Cami": "CAMİ", "Su Deposu": "SU DEPOSU", "Diğer Yapılar": "DİĞER YAPILAR", "Altyapı": "ALTYAPI", "Saha": "SAHA" };
   const FILE_T = { "İnşaat": "İNŞAAT EKSİKLERİ", "Mekanik": "MEKANİK EKSİKLERİ", "Elektrik": "ELEKTRİK EKSİKLERİ", "Peyzaj": "PEYZAJ EKSİKLERİ" };
@@ -339,14 +347,14 @@
     const secs = C.SECS[d].filter(s => s.b === "daire" || s.b === "blok");
     const CH = [];
     // tüm blok tipleri aynı sayfada yan yana (A, B, E…); çok blok varsa sayfa 1, 2… diye bölünür
-    for (const bl of chunks(ctx.blocks, 30)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    for (const bl of chunks(ctx.blocks, 50)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
     let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
     if (last < 0 && extra.length && CH.length) last = CH.length - 1;
     CH.forEach((c, i) => {
       const { t, bl } = c, ex = i === last ? extra : [];
       const groups = [...c.groups, ...ex];
       if (groups.some(x => x.items.length)) {
-        const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL" + (CH.length > 1 ? " " + (i + 1) : ""), bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": blokCount(bl, [...new Set(bl.map(b => b.tip))]) } });
+        const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL" + (CH.length > 1 ? " " + (i + 1) : ""), bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,57": blokCount(bl, [...new Set(bl.map(b => b.tip))]) } });
         out.push({ S, label: t + " TİPİ BLOKLAR ORTAK MAHAL VE DAİRE İÇİ GENEL" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
       }
       const mi = []; // daire içi sayfası müşavir tarafından hazırlanıp eklenir
@@ -357,28 +365,24 @@
       }
     });
     const L1 = (s, key, name, o) => { const I = its.filter(x => x.s === s); if (!I.length) return; const S = listeSheet(ctx, key, name, [{ items: I }], Object.assign({ notes: out.length ? null : notes() }, o)); if (S) out.push({ S, label: (YAPI[s] || up(s)) + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" }); };
-    if (last < 0) for (const s of gsecs) { // blok yoksa ayrı sayfalar
-      if (s.k === "Ticaret Merkezi") L1(s.k, "ins_tic", "TİCARET", { hdr: { "4,6": "TİCARET MERKEZİ", "5,2": "TİCARET MERKEZİ EKSİKLERİ" } });
-      else if (s.k === "Cami") L1(s.k, "ins_cami", "CAMİ");
-      else if (s.k === "Su Deposu") L1(s.k, "ins_su", "Su Deposu");
-      else L1(s.k, "ins_cami", up(s.k), { hdr: { "3,2": up(s.k) + " İLE İLGİLİ EKSİK VE KUSURLU İŞLER" } });
-    }
+    if (last < 0) for (const s of gsecs) // blok yoksa ayrı sayfalar (altyapı sayfası düzeninde)
+      L1(s.k, "ins_alt", YAPI[s.k] || up(s.k), { hdr: { "3,2": ctx.tur + " KABUL " + (YAPI[s.k] || up(s.k)) + " EKSİK VE KUSURLARI LİSTESİ" } });
     L1("Altyapı", "ins_alt", "ALTYAPI");
     const tips = ctx.tips.join(","), bc = blokCount(ctx.blocks, ctx.tips), dc = ctx.daireTxt;
     let ic = null;
     if (out.length) ic = icmalSheet(ctx, "ins_icmal", "İCMAL İNŞAAT", out.map(x => ({ label: x.label, ref: x.S.totRef, ref3: x.S.totRef3, total: x.S.total })), { ws: ph2, hdr: { "7,2": tips, "7,4": bc, "7,7": dc } });
-    const gi = icmalSheet(ctx, "ins_genel", "GENEL İCMAL", C.DISCS.map(dd => dd === d && ic ? { label: GENEL_T[dd], ref: ic.totRef, total: ic.total } : { label: GENEL_T[dd], total: totals[dd] || 0 }), { ws: ph, hdr: { "7,2": tips, "7,4": bc, "7,5": "DAİRE ADEDİ : " + dc } });
+    const gi = icmalSheet(ctx, "ins_genel", "GENEL İCMAL", C.DISCS.map(dd => dd === d && ic ? { label: GENEL_T[dd], ref: ic.totRef, total: ic.total } : { label: GENEL_T[dd], total: totals[dd] || 0 }), { ws: ph, hdr: { "7,2": tips, "7,4": bc, "7,6": dc } });
     return { sheets: [...(ic ? [ic] : []), ...out.map(x => x.S)], genel: gi };
   }
   function buildMek(ctx) {
     const K = ctx.K, d = "Mekanik", its = K.items.filter(I => I.d === d && C.itemQty(I) > 0);
     if (!its.length) return null;
-    const bl = ctx.blocks.filter(b => its.some(I => C.secDef(d, I.s).b !== "genel" && +(I.q || {})[b.n])).length ? ctx.blocks : ctx.blocks;
-    const groups = [{ items: its.filter(I => C.secDef(d, I.s).b !== "genel"), kind: "blok", unit: "Genel" }];
-    for (const s of C.secsOf(K, d).filter(s => s.b === "genel")) groups.push({ items: its.filter(I => I.s === s.k), kind: "gblok", unit: s.k === "Saha" ? "GENEL/\nSAHA" : s.k === "Diğer Yapılar" ? "Diğer" : s.k });
-    const desc = ctx.tips.map(t => ctx.blocks.filter(b => b.tip === t).length + " ADET " + t).join(", ") + " TİPİ BLOK";
-    const S = blokSheet(ctx, "mek", "MEKANİK", bl, groups, { shortLab: true, notes: (K.notes || {})[d] || [], hdr: { "7,2": desc, "8,4": bl.length + " ADET BLOK" } });
-    return { sheets: [S] };
+    const icWs = ctx.wb.addWorksheet(uniq(ctx, "İCMAL"));
+    const rows = its.map(I => Object.assign({}, I, { qty: C.itemQty(I), u: I.u || "Genel" }));
+    const S = listeSheet(ctx, "mek", "GENEL", [{ items: rows }], { notes: (K.notes || {})[d] || [], hdr: { "6,2": ctx.tips.join(", ") + " TİPİ BLOKLAR", "6,6": ctx.blocks.length + " ADET" } });
+    const lab = ctx.tips.join(", ") + " TİPİ BLOKLAR MEKANİK TESİSAT GENEL EKSİK VE KUSURLARI TUTARI";
+    const ic = icmalSheet(ctx, "mek_icmal", "İCMAL", [{ label: lab, ref: S.totRef, total: S.total }], { ws: icWs, hdr: { "6,2": "MEKANİK İŞLERİ TESPİT EDİLEN " + ctx.tur + " KABUL EKSİK VE KUSURLARA AİT İCMAL SAYFASI", "7,3": "AÇIKLAMA" } });
+    return { sheets: [ic, S] };
   }
   function buildElk(ctx) {
     const K = ctx.K, d = "Elektrik", its = K.items.filter(I => I.d === d && C.itemQty(I) > 0), out = [];
@@ -387,7 +391,7 @@
     const gsecs = C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı");
     const extra = gsecs.map(s => ({ title: up(s.k) + " ELEKTRİK EKSİKLERİ", items: its.filter(I => I.s === s.k), kind: "liste", name: s.k })).filter(g => g.items.length);
     const CH = [];
-    for (const bl of chunks(ctx.blocks, 30)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    for (const bl of chunks(ctx.blocks, 50)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
     let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
     if (last < 0 && extra.length && CH.length) last = CH.length - 1;
     CH.forEach((c, i) => {
@@ -402,8 +406,7 @@
       if (S) out.push({ S, label: (YAPI[s] || up(s)) + " ELEKTRİK EKSİK VE KUSURLU İŞLERİ TOPLAMI" });
     };
     if (last < 0) for (const s of gsecs) {
-      if (s.k === "Ticaret Merkezi") L1(s.k, "elk_tic", "TİCARET MERKEZİ", "TİCARET MERKEZLERİ");
-      else L1(s.k, "elk_cami", up(s.k), up(s.k));
+      L1(s.k, "elk_alt", YAPI[s.k] || up(s.k));
     }
     L1("Altyapı", "elk_alt", "ALTYAPI");
     const ic = icmalSheet(ctx, "elk_icmal", "İCMAL", out.map(x => ({ label: x.label, ref: x.S.totRef, ref3: x.S.totRef3, total: x.S.total })), { ws: icWs, notes: alt.length ? null : N });
