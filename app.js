@@ -1,7 +1,7 @@
 /* Kabul Eksik Listesi – sayfa mantığı */
 {
 const C = window.CORE, X = window.EXP;
-const KEY = "kabul-eksik-v1", APPV = "20261222c";
+const KEY = "kabul-eksik-v1", APPV = "20261222d";
 const TABS = ["Kabul", "İnşaat", "Mekanik", "Elektrik", "Peyzaj", "Fiyat", "Paylaş & Excel", "Yardım"];
 const UNITS = ["Genel", "Adet", "m", "m²", "m³", "Takım", "Blok", "Daire"];
 const ROW3 = ["u1", "u2", "u3", "u4", "du", "h1", "h2", "h3", "h4", "h5", "h6", "m1", "m2", "m3", "m4", "m5"];

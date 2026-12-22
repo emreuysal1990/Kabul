@@ -338,14 +338,15 @@
     const extra = gsecs.map(s => ({ title: up(s.k) + " GENEL EKSİKLER", items: its.filter(I => I.s === s.k), kind: "liste", name: s.k })).filter(g => g.items.length);
     const secs = C.SECS[d].filter(s => s.b === "daire" || s.b === "blok");
     const CH = [];
-    for (const t of ctx.tips) for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) CH.push({ t, bl, groups: secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    // tüm blok tipleri aynı sayfada yan yana (A, B, E…); çok blok varsa sayfa 1, 2… diye bölünür
+    for (const bl of chunks(ctx.blocks, 30)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: secs.map(s => ({ title: SEC_T[d][s.k] || up(s.k), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
     let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
     if (last < 0 && extra.length && CH.length) last = CH.length - 1;
     CH.forEach((c, i) => {
       const { t, bl } = c, ex = i === last ? extra : [];
       const groups = [...c.groups, ...ex];
       if (groups.some(x => x.items.length)) {
-        const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL " + t + " BLOK", bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": bl.length + " BLOK " + t } });
+        const S = blokSheet(ctx, "ins_ortak", "ORTAK İNŞAAT GENEL" + (CH.length > 1 ? " " + (i + 1) : ""), bl, groups, { notes: notes(), hdr: { "4,2": t + " TİPİ BLOKLAR", "4,17": blokCount(bl, [...new Set(bl.map(b => b.tip))]) } });
         out.push({ S, label: t + " TİPİ BLOKLAR ORTAK MAHAL VE DAİRE İÇİ GENEL" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " TESPİT EDİLEN EKSİK VE KUSURLU İŞLER TOPLAM TUTARI" });
       }
       const mi = []; // daire içi sayfası müşavir tarafından hazırlanıp eklenir
@@ -386,12 +387,12 @@
     const gsecs = C.secsOf(K, d).filter(x => x.b === "genel" && x.k !== "Altyapı");
     const extra = gsecs.map(s => ({ title: up(s.k) + " ELEKTRİK EKSİKLERİ", items: its.filter(I => I.s === s.k), kind: "liste", name: s.k })).filter(g => g.items.length);
     const CH = [];
-    for (const t of ctx.tips) for (const bl of chunks(ctx.blocks.filter(b => b.tip === t), 26)) CH.push({ t, bl, groups: C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
+    for (const bl of chunks(ctx.blocks, 30)) CH.push({ t: [...new Set(bl.map(b => b.tip))].join(", "), bl, groups: C.secsOf(K, d).filter(s => s.b !== "genel").map(s => ({ title: (SEC_T[d][s.k] || up(s.k)).replace("#", ctx.tur), items: its.filter(I => I.s === s.k && has(I, bl)) })) });
     let last = -1; CH.forEach((c, i) => { if (c.groups.some(g => g.items.length)) last = i; });
     if (last < 0 && extra.length && CH.length) last = CH.length - 1;
     CH.forEach((c, i) => {
       const ex = i === last ? extra : [];
-      const S = blokSheet(ctx, "elk_ortak", "ORTAK-D.İÇİ-Z.AKIM-ASNSR " + c.t + "BLOK", c.bl, [...c.groups, ...ex], { unit: "Gnl" });
+      const S = blokSheet(ctx, "elk_ortak", "ORTAK-D.İÇİ-Z.AKIM-ASANSÖR" + (CH.length > 1 ? " " + (i + 1) : ""), c.bl, [...c.groups, ...ex], { unit: "Gnl" });
       if (S) out.push({ S, label: c.t + " TİP BLOKLAR ORTAK MAHAL-ZAYIF AKIM-DAİRE İÇİ-ASANSÖR" + (ex.length ? " İLE " + ex.map(g => up(g.name)).join(", ") : "") + " ELEKTRİK EKSİK VE KUSURLU İŞLERİ TOPLAMI" });
     });
     const alt = its.filter(I => I.s === "Altyapı"), N = (K.notes || {})[d] || [];
