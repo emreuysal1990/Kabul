@@ -109,13 +109,17 @@
   function blocksOf(K) {
     const out = [];
     for (const t0 of (K.tipler || [])) {
-      const names = expandNames(t0.adlar);
+      // "E-01..E-10, E-09:18" → E-09 yalnızca 18 konut (blok adları kutusunda da yazılabilir)
+      const parts = String(t0.adlar || "").split(/[,;\n]+/), plain = [], inl = [];
+      parts.forEach(p => (/:\s*\d/.test(p) ? inl : plain).push(p));
+      const names = expandNames(plain.join(","));
+      inl.forEach(p => { const n = p.split(":")[0].trim(); if (n && !names.includes(n)) names.push(n); });
       // tip yazılmamışsa blok adından al (E-09 → E); aynı tipteki satırlar tek tip sayılır
       let tip = String(t0.tip || "").trim().toLocaleUpperCase("tr").replace(/\s*(TİPİ?|BLOKLAR|BLOK)\s*$/u, "").trim();
       if (!tip) { const m = String(names[0] || "").match(/^([A-Za-zÇĞİÖŞÜçğıöşü]+)/); tip = m ? m[1].toLocaleUpperCase("tr") : "Blok"; }
       const t = Object.assign({}, t0, { tip });
       const exc = {};
-      String(t.istisna || "").split(/[,;\n]+/).forEach(p => {
+      [...inl, ...String(t.istisna || "").split(/[,;\n]+/)].forEach(p => {
         const m = p.trim().match(/^(.+?)\s*[:=]\s*(\d+)\s*(?:\+\s*(\d+)\s*(?:kd|KD|K\.D\.?)?)?$/);
         if (m) exc[m[1].trim()] = { daire: +m[2], kd: +(m[3] || 0) };
       });

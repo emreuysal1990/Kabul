@@ -1,7 +1,7 @@
 /* Kabul Eksik Listesi – sayfa mantığı */
 {
 const C = window.CORE, X = window.EXP;
-const KEY = "kabul-eksik-v1", APPV = "20261222b";
+const KEY = "kabul-eksik-v1", APPV = "20261222c";
 const TABS = ["Kabul", "İnşaat", "Mekanik", "Elektrik", "Peyzaj", "Fiyat", "Paylaş & Excel", "Yardım"];
 const UNITS = ["Genel", "Adet", "m", "m²", "m³", "Takım", "Blok", "Daire"];
 const ROW3 = ["u1", "u2", "u3", "u4", "du", "h1", "h2", "h3", "h4", "h5", "h6", "m1", "m2", "m3", "m4", "m5"];
@@ -482,7 +482,7 @@ function renderKabul() {
   ${O && O.err ? `<p class="warn" style="margin-top:8px">${esc(O.err)}</p>` : ""}
   ${O && O.works ? `<p class="hint" style="margin:10px 0 6px">${esc(O.file || "")} · olur ${O.tarih ? O.tarih.split("-").reverse().join(".") : "tarihi bulunamadı"} · ${O.works.length} iş · heyet ${O.heyet.length} kişi</p>` + O.works.map((w, j) => `<div style="border-top:1px solid var(--line);padding:10px 0"><p style="margin:0 0 2px"><b>${esc(C.kisaAd(w.is))}</b> · ${esc(w.tur)}${(k.info.is || "") === w.is ? ' <span class="ok">✓ bu kabulde</span>' : ""}</p><p class="hint" style="margin:0 0 8px">${esc(w.firma)}</p><div class="bar" style="margin:0"><button class="btn sm sea" data-act="olurfill" data-i="${j}">Bu kabule yaz</button><button class="btn sm" data-act="olurnew" data-i="${j}">Yeni kabul olarak aç</button></div></div>`).join("") : ""}</div>`;
   h += islCard(k);
-  h += `<div class="card"><h2>Bloklar</h2><p>Blok adlarını aralıkla yazabilirsiniz: <b>E-01..E-24</b> ya da sadece <b>1-24</b> (E tipi için E-01, E-02… olarak yazılır). Konut sayısı farklı olanları “E-05:19+1” gibi yazın (19 konut + 1 kapıcı dairesi).</p>`;
+  h += `<div class="card"><h2>Bloklar</h2><p>Blok adlarını aralıkla yazabilirsiniz: <b>E-01..E-24</b> ya da sadece <b>1-24</b> (E tipi için E-01, E-02… olarak yazılır). Konut sayısı farklı olan bloğu yanına yazın: <b>E-01..E-10, E-09:18</b> → hepsi 20, yalnızca E-09 18 konut. Konut sayısı farklı olanları “E-05:19+1” gibi yazın (19 konut + 1 kapıcı dairesi).</p>`;
   (k.tipler || []).forEach((t, ix) => {
     h += `<div class="grid" style="border-top:1px solid var(--line);padding-top:10px;margin-top:10px"><label class="f">Blok tipi (boşsa adından alınır)<input data-tip="${ix}" data-f="tip" value="${esc(t.tip)}" placeholder="E"></label><label class="f">Blok adları<input data-tip="${ix}" data-f="adlar" value="${esc(t.adlar)}" placeholder="E-01..E-24"></label><label class="f">Blok başına konut<input type="number" inputmode="numeric" data-tip="${ix}" data-f="daire" value="${esc(t.daire)}"></label><label class="f">Daire sayısı farklı olanlar<input data-tip="${ix}" data-f="istisna" value="${esc(t.istisna || "")}" placeholder="E-09:18, E-05:19+1"></label></div><div class="bar" style="margin:6px 0 0"><span class="hint" style="margin:0;flex:1">${C.expandNames(t.adlar).length} blok</span><button class="btn sm" data-act="deltip" data-i="${ix}">Tipi kaldır</button></div>`;
   });
